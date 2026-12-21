@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "A food or beverage item offered on the Musafir Cafe digital menu.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of the dish or drink.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Menu category name.",
+          "enum": ["Coffee & Tea", "Cold Drinks", "Fast Food", "Pizza & Pasta", "Snacks", "Desserts"]
+        },
+        "description": {
+          "type": "string",
+          "description": "Concise appetizing description of ingredients and preparation.",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in INR (rupees)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Relative asset path or HTTPS image URL from Firebase Storage.",
+          "maxLength": 1000
+        },
+        "isPopular": {
+          "type": "boolean",
+          "description": "Whether the item appears in the homepage Popular Dishes showcase."
+        },
+        "isVeg": {
+          "type": "boolean",
+          "description": "True if vegetarian."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether customers can currently add this item to their cart."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["name", "category", "description", "price", "imageUrl", "isPopular", "isVeg", "available", "createdAt", "updatedAt"]
+    },
+    "TableSlot": {
+      "title": "Table Slot Availability",
+      "description": "Non-PII aggregate counter preventing duplicate bookings for a given date and time slot.",
+      "type": "object",
+      "properties": {
+        "slotKey": {
+          "type": "string",
+          "description": "Composite key formatted as YYYY-MM-DD_HH-MM.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-zA-Z0-9\\-]+$",
+          "maxLength": 40
+        },
+        "date": {
+          "type": "string",
+          "description": "Reservation date in YYYY-MM-DD format.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "time": {
+          "type": "string",
+          "description": "Display time label.",
+          "maxLength": 20
+        },
+        "bookedTables": {
+          "type": "number",
+          "description": "Current number of tables booked for this slot."
+        },
+        "maxTables": {
+          "type": "number",
+          "description": "Maximum simultaneous tables allowed for this slot."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["slotKey", "date", "time", "bookedTables", "maxTables", "updatedAt"]
+    },
+    "Reservation": {
+      "title": "Table Reservation",
+      "description": "Customer table booking record containing PII restricted to owner and cafe admin.",
+      "type": "object",
+      "properties": {
+        "bookingCode": {
+          "type": "string",
+          "description": "Human-friendly unique booking reference.",
+          "pattern": "^MSF-[A-Z0-9\\-]+$",
+          "maxLength": 24
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the customer who placed the reservation.",
+          "maxLength": 128
+        },
+        "slotKey": {
+          "type": "string",
+          "description": "Matching tableSlots document ID.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-zA-Z0-9\\-]+$",
+          "maxLength": 40
+        },
+        "date": {
+          "type": "string",
+          "description": "Booking date in YYYY-MM-DD format.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "time": {
+          "type": "string",
+          "description": "Selected booking time slot.",
+          "maxLength": 20
+        },
+        "guests": {
+          "type": "number",
+          "description": "Number of guests (1 to 12)."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Customer full name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer mobile number.",
+          "pattern": "^[0-9+\\-\\s]{8,18}$",
+          "maxLength": 18
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Customer email address.",
+          "maxLength": 120
+        },
+        "specialRequests": {
+          "type": "string",
+          "description": "Optional dietary or seating preferences.",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Confirmed", "Cancelled"],
+          "description": "Reservation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["bookingCode", "userId", "slotKey", "date", "time", "guests", "fullName", "phone", "email", "specialRequests", "status", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Customer Order",
+      "description": "Online food order for dine-in or pickup, restricted to owner and cafe admin.",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "description": "Human-friendly unique order code.",
+          "pattern": "^ORD-[A-Z0-9\\-]+$",
+          "maxLength": 24
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the ordering customer.",
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "pattern": "^[0-9+\\-\\s]{8,18}$",
+          "maxLength": 18
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "orderType": {
+          "type": "string",
+          "enum": ["Dine-In", "Pickup"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded array (1..20) of ordered item snapshots."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "tax": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Razorpay", "Pay at Counter"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Pending", "Paid", "Pay at Counter"]
+        },
+        "razorpayOrderId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "razorpayPaymentId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Received", "Preparing", "Ready", "Completed", "Cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderCode", "userId", "customerName", "phone", "email", "orderType", "notes", "items", "subtotal", "tax", "total", "paymentMethod", "paymentStatus", "razorpayOrderId", "razorpayPaymentId", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Customer Review",
+      "description": "Public verified customer review displayed on the cafe homepage.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "visitContext": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "authorName", "visitContext", "rating", "comment", "createdAt"]
+    },
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Read-only RBAC marker document signifying cafe owner/admin privileges.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Public cafe menu catalog; writable only by cafe admins."
+    },
+    "/tableSlots/{slotKey}": {
+      "schema": { "$ref": "#/entities/TableSlot" },
+      "description": "Public non-PII slot capacity counters preventing duplicate table bookings."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Private customer table bookings readable only by the owner or cafe admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Private customer food orders readable only by the owner or cafe admin."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Public customer reviews submitted by verified guests."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin role directory managed strictly outside client writes."
+    }
+  }
+}

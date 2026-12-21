@@ -1,0 +1,338 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'kuldeepsarwan9920@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidMenuCategory(cat) {
+      return cat in ['Coffee & Tea', 'Cold Drinks', 'Fast Food', 'Pizza & Pasta', 'Snacks', 'Desserts'];
+    }
+
+    function isValidImageUrl(url) {
+      return url is string && url.size() <= 1000 && (
+        url == '' ||
+        url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
+        url.matches('^https://.+')
+      );
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'description', 'price', 'imageUrl',
+          'isPopular', 'isVeg', 'available', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'description', 'price', 'imageUrl',
+          'isPopular', 'isVeg', 'available', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isValidMenuCategory(data.category) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 320 &&
+        data.price is number && data.price > 0 && data.price <= 50000 &&
+        isValidImageUrl(data.imageUrl) &&
+        data.isPopular is bool &&
+        data.isVeg is bool &&
+        data.available is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTableSlot(data) {
+      return data.keys().hasAll(['slotKey', 'date', 'time', 'bookedTables', 'maxTables', 'updatedAt']) &&
+        data.keys().hasOnly(['slotKey', 'date', 'time', 'bookedTables', 'maxTables', 'updatedAt']) &&
+        data.slotKey is string && data.slotKey.size() <= 40 &&
+        data.slotKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-zA-Z0-9\\-]+$') &&
+        data.date is string && data.date.size() == 10 &&
+        data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.time is string && data.time.size() >= 4 && data.time.size() <= 20 &&
+        data.bookedTables is number && data.bookedTables >= 0 && data.bookedTables <= data.maxTables &&
+        data.maxTables is number && data.maxTables >= 1 && data.maxTables <= 20 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+          'bookingCode', 'userId', 'slotKey', 'date', 'time', 'guests',
+          'fullName', 'phone', 'email', 'specialRequests', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingCode', 'userId', 'slotKey', 'date', 'time', 'guests',
+          'fullName', 'phone', 'email', 'specialRequests', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingCode is string && data.bookingCode.size() <= 24 &&
+        data.bookingCode.matches('^MSF-[A-Z0-9\\-]+$') &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.slotKey is string && data.slotKey.size() <= 40 &&
+        data.slotKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-zA-Z0-9\\-]+$') &&
+        data.date is string && data.date.size() == 10 &&
+        data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.time is string && data.time.size() >= 4 && data.time.size() <= 20 &&
+        data.guests is number && data.guests >= 1 && data.guests <= 12 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 18 &&
+        data.phone.matches('^[0-9+\\-\\s]{8,18}$') &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.specialRequests is string && data.specialRequests.size() <= 300 &&
+        data.status in ['Pending', 'Confirmed', 'Cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode', 'userId', 'customerName', 'phone', 'email',
+          'orderType', 'notes', 'items', 'subtotal', 'tax', 'total',
+          'paymentMethod', 'paymentStatus', 'razorpayOrderId', 'razorpayPaymentId',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderCode', 'userId', 'customerName', 'phone', 'email',
+          'orderType', 'notes', 'items', 'subtotal', 'tax', 'total',
+          'paymentMethod', 'paymentStatus', 'razorpayOrderId', 'razorpayPaymentId',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderCode is string && data.orderCode.size() <= 24 &&
+        data.orderCode.matches('^ORD-[A-Z0-9\\-]+$') &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 18 &&
+        data.phone.matches('^[0-9+\\-\\s]{8,18}$') &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.orderType in ['Dine-In', 'Pickup'] &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 20 &&
+        data.items[0] is map &&
+        data.items[0].name is string && data.items[0].name.size() <= 80 &&
+        data.items[0].qty is number && data.items[0].qty >= 1 && data.items[0].qty <= 25 &&
+        data.items[0].price is number && data.items[0].price > 0 && data.items[0].price <= 50000 &&
+        data.subtotal is number && data.subtotal > 0 && data.subtotal <= 500000 &&
+        data.tax is number && data.tax >= 0 && data.tax <= 100000 &&
+        data.total is number && data.total > 0 && data.total <= 600000 &&
+        data.paymentMethod in ['Razorpay', 'Pay at Counter'] &&
+        data.paymentStatus in ['Pending', 'Paid', 'Pay at Counter'] &&
+        data.razorpayOrderId is string && data.razorpayOrderId.size() <= 100 &&
+        data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 100 &&
+        data.status in ['Received', 'Preparing', 'Ready', 'Completed', 'Cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['userId', 'authorName', 'visitContext', 'rating', 'comment', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'authorName', 'visitContext', 'rating', 'comment', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+        data.visitContext is string && data.visitContext.size() <= 60 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 8 && data.comment.size() <= 320 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------- Connection Probe ----------
+    match /test/connection {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---------- Admin Directory (Read-Only From Clients) ----------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // ---------- Public Cafe Menu ----------
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidMenuItem(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidMenuItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'description', 'price', 'imageUrl',
+          'isPopular', 'isVeg', 'available', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // ---------- Table Slot Counters (Non-PII Duplicate Prevention) ----------
+    match /tableSlots/{slotKey} {
+      allow get: if isValidId(slotKey);
+      allow list: if true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(slotKey) &&
+        isValidTableSlot(incoming()) &&
+        incoming().slotKey == slotKey &&
+        incoming().bookedTables == 1 &&
+        incoming().maxTables == 4 &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(slotKey) &&
+        isValidTableSlot(incoming()) &&
+        incoming().slotKey == existing().slotKey &&
+        incoming().date == existing().date &&
+        incoming().time == existing().time &&
+        incoming().maxTables == existing().maxTables &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bookedTables', 'updatedAt']) &&
+        (
+          (incoming().bookedTables == existing().bookedTables + 1 && existing().bookedTables < existing().maxTables) ||
+          (incoming().bookedTables == existing().bookedTables - 1 && existing().bookedTables > 0) ||
+          isAdmin()
+        );
+
+      allow delete: if isAdmin() && isValidId(slotKey);
+    }
+
+    // ---------- Private Customer Reservations ----------
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/tableSlots/$(incoming().slotKey)) &&
+        getAfter(/databases/$(database)/documents/tableSlots/$(incoming().slotKey)).data.bookedTables <=
+          getAfter(/databases/$(database)/documents/tableSlots/$(incoming().slotKey)).data.maxTables;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().bookingCode == existing().bookingCode &&
+        incoming().slotKey == existing().slotKey &&
+        incoming().date == existing().date &&
+        incoming().time == existing().time &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status != 'Cancelled' &&
+            incoming().status == 'Cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(reservationId);
+    }
+
+    // ---------- Private Customer Orders ----------
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'Received' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().paymentMethod == 'Pay at Counter' &&
+            incoming().paymentStatus == 'Pay at Counter' &&
+            incoming().razorpayOrderId == '' &&
+            incoming().razorpayPaymentId == '') ||
+          (incoming().paymentMethod == 'Razorpay' &&
+            incoming().paymentStatus == 'Paid' &&
+            incoming().razorpayOrderId.size() > 0 &&
+            incoming().razorpayPaymentId.size() > 0)
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().orderCode == existing().orderCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt'])) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'Received' &&
+            incoming().status == 'Cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // ---------- Public Customer Reviews ----------
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(reviewId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+    }
+  }
+}

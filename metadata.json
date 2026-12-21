@@ -1,0 +1,6 @@
+{
+  "name": "Musafir Cafe",
+  "description": "Har Safar Ka Ek Khoobsurat Thikana — A modern Indian specialty cafe featuring online table reservations, digital menu ordering, Razorpay checkout, and a live owner dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
